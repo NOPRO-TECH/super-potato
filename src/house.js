@@ -29,6 +29,12 @@ function materials() {
       emissiveIntensity: 0.12,
       roughness: 0.7,
     }),
+    bulb: new THREE.MeshStandardMaterial({
+      color: '#ffe9c4',
+      emissive: new THREE.Color('#ffb45e'),
+      emissiveIntensity: 0.1,
+      roughness: 0.6,
+    }),
   };
   return MATS;
 }
@@ -78,13 +84,20 @@ function roofGeometry({ lx, lz, eaveY, ridgeY, hipStart = 0.42, curve = 0.62, up
 }
 
 export function createHouse({ x, z, rotY = 0, scale = 1, withLights = true }) {
-  const M = materials();
+  const base = materials();
+  const M = {
+    ...base,
+    shoji: base.shoji.clone(),
+    lantern: base.lantern.clone(),
+    bulb: base.bulb.clone(),
+  };
   const group = new THREE.Group();
   const W = 11;
   const D = 8;
   const wallH = 2.9;
   const floorY = 1.16;
   const wallTop = floorY + wallH;
+  const interactives = [];
 
   box(W + 0.8, 1.0, D + 0.8, M.stone, 0, 0.5, 0, group);
   box(W + 2.6, 0.16, D + 2.6, M.wood, 0, floorY - 0.08, 0, group);
@@ -128,6 +141,7 @@ export function createHouse({ x, z, rotY = 0, scale = 1, withLights = true }) {
       panel.position.set(px, floorY + 1.12, side * (D / 2 + 0.02));
       if (side < 0) panel.rotation.y = Math.PI;
       group.add(panel);
+      interactives.push(panel);
     }
   }
   for (const side of [1, -1]) {
@@ -135,6 +149,7 @@ export function createHouse({ x, z, rotY = 0, scale = 1, withLights = true }) {
     panel.position.set(side * (W / 2 + 0.02), floorY + 1.25, 0);
     panel.rotation.y = side * Math.PI / 2;
     group.add(panel);
+    interactives.push(panel);
   }
 
   const mainRoof = new THREE.Mesh(
@@ -176,35 +191,69 @@ export function createHouse({ x, z, rotY = 0, scale = 1, withLights = true }) {
     lantern.position.set(px, wallTop - 0.55, D / 2 + 2.0);
     lantern.scale.y = 1.3;
     group.add(lantern);
+    interactives.push(lantern);
     const sprite = makeGlowSprite('#ff9a4d', 1.9, glowTex);
     sprite.position.copy(lantern.position);
     group.add(sprite);
     sprites.push(sprite);
   }
 
+  const stringGroup = new THREE.Group();
+  const bulbGeo = new THREE.SphereGeometry(0.055, 8, 6);
+  const cordPoints = [];
+  const bulbCount = 11;
+  for (let i = 0; i < bulbCount; i++) {
+    const t = i / (bulbCount - 1);
+    const bx = -W / 2 + 0.6 + t * (W - 1.2);
+    const sag = Math.sin(t * Math.PI) * 0.32;
+    const by = wallTop - 0.12 - sag;
+    const bz = D / 2 + 2.1;
+    cordPoints.push(new THREE.Vector3(bx, by + 0.06, bz));
+    const bulb = new THREE.Mesh(bulbGeo, M.bulb);
+    bulb.position.set(bx, by, bz);
+    stringGroup.add(bulb);
+    const sprite = makeGlowSprite('#ffb45e', 0.5, glowTex);
+    sprite.position.set(bx, by, bz);
+    stringGroup.add(sprite);
+    sprites.push(sprite);
+  }
+  const cordGeo = new THREE.BufferGeometry().setFromPoints(cordPoints);
+  stringGroup.add(new THREE.Line(cordGeo, new THREE.LineBasicMaterial({ color: '#2a1f16' })));
+  group.add(stringGroup);
+
   const lights = [];
   if (withLights) {
     const porchLight = new THREE.PointLight('#ff9a4d', 0, 16, 1.8);
     porchLight.position.set(0, wallTop - 0.4, D / 2 + 1.4);
     group.add(porchLight);
-    lights.push({ light: porchLight, max: 14 });
+    lights.push({ light: porchLight, max: 18 });
     const interior = new THREE.PointLight('#ffb45e', 0, 20, 1.8);
     interior.position.set(0, floorY + 1.7, 0);
     group.add(interior);
-    lights.push({ light: interior, max: 10 });
+    lights.push({ light: interior, max: 12 });
   }
 
   group.position.set(x, terrainHeight(x, z) - 0.05, z);
   group.rotation.y = rotY;
   group.scale.setScalar(scale);
 
-  return {
+  const api = {
     group,
+    lightsOn: true,
+    setLightsOn(on) { api.lightsOn = on; },
+    isLightsOn() { return api.lightsOn; },
     updateNight(n) {
-      M.shoji.emissiveIntensity = n * 1.35;
-      M.lantern.emissiveIntensity = 0.12 + n * 2.4;
-      for (const { light, max } of lights) light.intensity = n * max;
-      for (const s of sprites) s.material.opacity = n * 0.85;
+      const eff = n * (api.lightsOn ? 1 : 0);
+      M.shoji.emissiveIntensity = eff * 1.35;
+      M.lantern.emissiveIntensity = 0.12 + eff * 2.4;
+      M.bulb.emissiveIntensity = 0.1 + eff * 2.8;
+      for (const { light, max } of lights) light.intensity = eff * max;
+      for (const s of sprites) s.material.opacity = eff * 0.85;
     },
   };
+  for (const mesh of interactives) {
+    mesh.userData.interaction = { label: 'House lights', kind: 'house', ref: api };
+  }
+
+  return api;
 }

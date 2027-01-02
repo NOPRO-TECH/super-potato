@@ -5,12 +5,15 @@ import { createTerrain, createMountains, terrainHeight, ISLANDS } from './terrai
 import { createHouse } from './house.js';
 import { createSakuraField } from './trees.js';
 import { createTorii, createStoneLantern, scatterRocks, createDock, createBoat, createFloatingLanterns } from './props.js';
-import { createPetals, createFireflies } from './particles.js';
+import { createPetals, createFireflies, createPetalBursts } from './particles.js';
 import { createSkyRig } from './sky.js';
 import { CameraRig, VIEWS } from './cameraRig.js';
 import { createUI } from './ui.js';
 import { waterNormalTexture } from './textures.js';
 import { mulberry32 } from './noise.js';
+import { FirstPersonController } from './fp.js';
+import { InteractionManager } from './interaction.js';
+import { playChime } from './audio.js';
 
 async function init() {
   const params = new URLSearchParams(location.search);
@@ -94,7 +97,8 @@ async function init() {
 
   scene.add(scatterRocks(26));
   scene.add(createDock({ x: 10, z: 23, rotY: 0.35 }));
-  scene.add(createBoat({ x: 13.5, z: 28.5, rotY: 0.9 }));
+  const boat = createBoat({ x: 13.5, z: 28.5, rotY: 0.9 });
+  scene.add(boat.group);
   const floating = createFloatingLanterns(isMobile ? 8 : 14);
   scene.add(floating.group);
 
@@ -141,10 +145,77 @@ async function init() {
 
   scene.add(createPetals(quality.petals, skyRig.timeUniform));
   scene.add(createFireflies(quality.fireflies, skyRig.nightUniform, skyRig.timeUniform));
+  const bursts = createPetalBursts();
+  scene.add(bursts.points);
+
+  const fp = new FirstPersonController(camera, renderer.domElement, {
+    onExit: () => {
+      controls.enabled = true;
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      controls.target.copy(camera.position).addScaledVector(dir, 12);
+      controls.update();
+      ui.setFP(false);
+    },
+  });
+  fp.obstacles.push(
+    { x: 0, z: 0, rotY: 0.35, hx: 5.8, hz: 4.3 },
+    { x: 66, z: -74, rotY: 2.4, hx: 4.2, hz: 3.1 }
+  );
+
+  const interaction = new InteractionManager({
+    camera,
+    domElement: renderer.domElement,
+    scene,
+    isFP: () => fp.active,
+    onPrompt: (label) => ui.setPrompt(label),
+    onHover: (label) => ui.setHover(label),
+    handlers: {
+      lantern: (data) => {
+        const ref = data.ref;
+        ref.setOn(!ref.isOn());
+        ui.toast(ref.isOn() ? 'Lantern lit' : 'Lantern dimmed');
+      },
+      house: (data) => {
+        const ref = data.ref;
+        ref.setLightsOn(!ref.isLightsOn());
+        ui.toast(ref.isLightsOn() ? 'House lights on' : 'House lights off');
+      },
+      tree: (data, hit) => bursts.spawn(hit.point, 46),
+      torii: () => {
+        playChime();
+        ui.toast('A shrine bell rings…');
+      },
+      boat: (data) => {
+        data.ref.rock();
+        ui.toast('The boat rocks gently');
+      },
+    },
+  });
+
+  function enterFP() {
+    if (fp.active) return;
+    fp.enter();
+    controls.enabled = false;
+    ui.setFP(true);
+    ui.toast('First person — WASD to walk, drag to look, E to interact');
+  }
+  function exitFP() {
+    fp.exit();
+  }
 
   const ui = createUI({
-    onView: (v) => rig.goTo(v),
+    onView: (v) => {
+      if (fp.active) exitFP();
+      rig.goTo(v);
+    },
     onToggleTime: () => skyRig.toggle(),
+    onToggleFP: () => (fp.active ? exitFP() : enterFP()),
+  });
+  ui.setJoystickHandler((x, y) => fp.setMoveInput(x, y));
+
+  addEventListener('keydown', (e) => {
+    if (fp.active && e.code === 'KeyE') interaction.interactCenter();
   });
 
   const initialView = VIEWS[params.get('view')] ? params.get('view') : 'aerial';
@@ -161,8 +232,23 @@ async function init() {
   };
   window.__setView = (v) => {
     if (!VIEWS[v]) return;
+    if (fp.active) exitFP();
     rig.goTo(v, true);
     ui.setActiveView(v);
+  };
+  window.__setFP = (on) => (on ? enterFP() : exitFP());
+  window.__app = { fp, interaction, skyRig, camera };
+  window.__interactableScreenPos = (label) => {
+    const target = interaction.targets.find((t) => t.userData.interaction.label === label);
+    if (!target) return null;
+    const pos = new THREE.Vector3();
+    target.getWorldPosition(pos);
+    pos.project(camera);
+    return {
+      x: (pos.x * 0.5 + 0.5) * innerWidth,
+      y: (-pos.y * 0.5 + 0.5) * innerHeight,
+      inFront: pos.z < 1,
+    };
   };
 
   addEventListener('resize', () => {
@@ -180,8 +266,16 @@ async function init() {
     elapsed += dt;
     skyRig.timeUniform.value = elapsed;
     const env = skyRig.update(dt);
-    rig.update(dt);
-    controls.update();
+
+    if (fp.active) {
+      fp.update(dt);
+    } else {
+      rig.update(dt);
+      controls.update();
+    }
+    interaction.update(dt);
+    bursts.update(dt, elapsed);
+    boat.update(dt);
 
     water.material.uniforms.time.value += dt * 0.5;
     water.material.uniforms.sunDirection.value.copy(env.lightDir);

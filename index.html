@@ -23,10 +23,15 @@
 
   <header id="hud-top">
     <div id="title"><span class="jp">桜湖</span><span class="en">Sakura Lake</span></div>
+    <div id="hud-buttons">
+    <button id="fp-toggle" class="glass" type="button" aria-label="First person mode" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M13 8l-3 4 3 2 1 6M10 12l-3 3M13 9.5l4 2 2 3M13 14l-4 6"/></svg>
+    </button>
     <button id="time-toggle" class="glass" type="button" aria-label="Switch to night" aria-pressed="false">
       <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></svg>
       <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>
     </button>
+    </div>
   </header>
 
   <nav id="views" class="glass" aria-label="Camera angles">
@@ -48,7 +53,12 @@
     </button>
   </nav>
 
-  <div id="hint">Drag to orbit · Scroll or pinch to zoom · Keys 1–4, N, H</div>
+  <div id="hint">Drag to orbit · Scroll/pinch to zoom · 1–4 views · N day/night · F first person · H hide UI</div>
+
+  <div id="reticle" aria-hidden="true"></div>
+  <div id="interact-prompt" role="status"></div>
+  <div id="toast" role="status"></div>
+  <div id="joystick" aria-hidden="true"><div id="joystick-knob"></div></div>
 
   <div id="loading">
     <div class="spinner" aria-hidden="true"></div>
