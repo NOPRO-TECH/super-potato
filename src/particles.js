@@ -201,3 +201,62 @@ export function createStars(count, nightUniform, timeUniform) {
   points.frustumCulled = false;
   return points;
 }
+
+export function createPetalBursts(max = 320) {
+  const positions = new Float32Array(max * 3);
+  const velocities = new Float32Array(max * 3);
+  const life = new Float32Array(max);
+  const phase = new Float32Array(max);
+  for (let i = 0; i < max; i++) positions[i * 3 + 1] = -1000;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    color: new THREE.Color('#ffc9d4'),
+    size: 0.16,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  let cursor = 0;
+  const rand = mulberry32(5150);
+
+  return {
+    points,
+    spawn(origin, count = 40) {
+      for (let i = 0; i < count; i++) {
+        const idx = cursor;
+        cursor = (cursor + 1) % max;
+        positions[idx * 3] = origin.x + (rand() - 0.5) * 0.6;
+        positions[idx * 3 + 1] = origin.y + (rand() - 0.5) * 0.6;
+        positions[idx * 3 + 2] = origin.z + (rand() - 0.5) * 0.6;
+        const angle = rand() * Math.PI * 2;
+        const speed = 0.6 + rand() * 1.8;
+        velocities[idx * 3] = Math.cos(angle) * speed;
+        velocities[idx * 3 + 1] = 1 + rand() * 2.2;
+        velocities[idx * 3 + 2] = Math.sin(angle) * speed;
+        life[idx] = 2.2 + rand() * 2;
+        phase[idx] = rand() * Math.PI * 2;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+    update(dt, time) {
+      let dirty = false;
+      for (let i = 0; i < max; i++) {
+        if (life[i] <= 0) continue;
+        dirty = true;
+        life[i] -= dt;
+        velocities[i * 3 + 1] -= 1.6 * dt;
+        velocities[i * 3] *= 1 - dt * 0.8;
+        velocities[i * 3 + 2] *= 1 - dt * 0.8;
+        positions[i * 3] += (velocities[i * 3] + Math.sin(time * 2 + phase[i]) * 0.4) * dt;
+        positions[i * 3 + 1] += velocities[i * 3 + 1] * dt;
+        positions[i * 3 + 2] += (velocities[i * 3 + 2] + Math.cos(time * 1.7 + phase[i]) * 0.4) * dt;
+        if (life[i] <= 0) positions[i * 3 + 1] = -1000;
+      }
+      if (dirty) geo.attributes.position.needsUpdate = true;
+    },
+  };
+}

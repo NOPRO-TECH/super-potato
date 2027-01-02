@@ -67,6 +67,7 @@ export function createSakuraField(spots, { quality = 1, timeUniform } = {}) {
   const trunkMesh = new THREE.Mesh(mergeGeometries(branchGeos), BARK);
   trunkMesh.castShadow = true;
   trunkMesh.receiveShadow = true;
+  trunkMesh.userData.interaction = { label: 'Sakura tree', kind: 'tree' };
   group.add(trunkMesh);
 
   const blossomGeo = new THREE.IcosahedronGeometry(0.62, quality > 0.75 ? 1 : 0);
@@ -98,6 +99,7 @@ export function createSakuraField(spots, { quality = 1, timeUniform } = {}) {
     blossoms.setColorAt(i, color.set(b.color));
   });
   blossoms.castShadow = true;
+  blossoms.userData.interaction = { label: 'Sakura blossoms', kind: 'tree' };
   group.add(blossoms);
 
   const petalGeo = new THREE.CircleGeometry(0.06, 5);

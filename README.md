@@ -25,6 +25,13 @@ Or deploy the folder to any static host (GitHub Pages, Netlify, …).
 - **Procedural world** — height-mapped islands, a curved hip-and-gable style roof, shoji screens,
   recursive sakura trees with wind-swayed blossom shaders, drifting petals, torii gate, stone
   lanterns, dock, boat, and floating lanterns.
+- **First-person mode** — press `F` or the walking-person button: WASD/arrow keys to walk,
+  mouse or drag to look, terrain following, water and house collision, on-screen joystick on mobile.
+- **Interactive objects** — click lanterns to light/dim them, toggle the house lights, shake sakura
+  trees for a petal burst, ring the torii bell (synthesized chime), and rock the rowboat.
+  In first person, aim at the reticle and press `E`.
+- **Warm lighting** — golden sunset tones, warm string lights along the veranda, glowing paper and
+  stone lanterns, and a subtle warm ambient bounce at night.
 - **Mobile friendly** — compact glass UI, touch controls, reduced quality tier on mobile.
 
 ## Controls
@@ -35,6 +42,10 @@ Or deploy the folder to any static host (GitHub Pages, Netlify, …).
 | Scroll / pinch | Zoom |
 | `1`–`4` | Camera presets |
 | `N` | Toggle day / night |
+| `F` | Toggle first-person mode |
+| `W` `A` `S` `D` / arrows | Walk (first person) |
+| `E` | Interact with aimed object (first person) |
+| Click | Interact (orbit mode) |
 | `H` | Hide / show UI |
 
 URL parameters: `?view=aerial|shore|house|torii` and `?time=day|night`.
@@ -53,6 +64,9 @@ src/trees.js        sakura trees, blossom wind shader
 src/props.js        torii, lanterns, rocks, dock, boat
 src/particles.js    petals, fireflies, stars (custom shaders)
 src/cameraRig.js    preset camera transitions
+src/fp.js           first-person controller (walk, look, collision)
+src/interaction.js  raycast interaction system
+src/audio.js        synthesized shrine bell
 vendor/three/       Three.js r188 + needed addons (MIT)
 ```
 

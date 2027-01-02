@@ -55,6 +55,9 @@ export function createTorii({ x, z, rotY = 0, scale = 1 }) {
   group.position.set(x, terrainHeight(x, z) - 0.1, z);
   group.rotation.y = rotY;
   group.scale.setScalar(scale);
+  group.traverse((o) => {
+    if (o.isMesh) o.userData.interaction = { label: 'Torii gate', kind: 'torii' };
+  });
   return group;
 }
 
@@ -76,7 +79,7 @@ export function createStoneLantern({ x, z, scale = 1, withLight = false }) {
     emissiveIntensity: 0.1,
     roughness: 0.8,
   });
-  add(new THREE.BoxGeometry(0.38, 0.36, 0.38), fireboxMat, 1.56);
+  const firebox = add(new THREE.BoxGeometry(0.38, 0.36, 0.38), fireboxMat, 1.56);
   const roof = add(new THREE.ConeGeometry(0.46, 0.3, 4), stoneMat, 1.9);
   roof.rotation.y = Math.PI / 4;
   add(new THREE.SphereGeometry(0.09, 8, 6), stoneMat, 2.12);
@@ -95,14 +98,20 @@ export function createStoneLantern({ x, z, scale = 1, withLight = false }) {
   group.position.set(x, terrainHeight(x, z), z);
   group.scale.setScalar(scale);
 
-  return {
+  const api = {
     group,
+    on: true,
+    setOn(on) { api.on = on; },
+    isOn() { return api.on; },
     updateNight(n) {
-      fireboxMat.emissiveIntensity = 0.1 + n * 2.6;
-      sprite.material.opacity = n * 0.8;
-      if (light) light.intensity = n * 9;
+      const eff = n * (api.on ? 1 : 0);
+      fireboxMat.emissiveIntensity = 0.1 + eff * 2.6;
+      sprite.material.opacity = eff * 0.8;
+      if (light) light.intensity = eff * 9;
     },
   };
+  firebox.userData.interaction = { label: 'Stone lantern', kind: 'lantern', ref: api };
+  return api;
 }
 
 export function scatterRocks(count = 26, seed = 808) {
@@ -127,7 +136,7 @@ export function scatterRocks(count = 26, seed = 808) {
     geos.push(geo);
     placed++;
   }
-  const merged = mergeAll(geos);
+  const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos);
   const mesh = new THREE.Mesh(merged, darkStone);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -173,22 +182,37 @@ export function createBoat({ x, z, rotY = 0 }) {
   }
   group.position.set(x, WATER_LEVEL, z);
   group.rotation.y = rotY;
-  return group;
+
+  const api = {
+    group,
+    rockT: 0,
+    rock() { api.rockT = 1; },
+    update(dt) {
+      if (api.rockT > 0) {
+        api.rockT = Math.max(0, api.rockT - dt * 0.45);
+        group.rotation.z = Math.sin(api.rockT * 22) * 0.09 * api.rockT;
+      } else {
+        group.rotation.z = 0;
+      }
+    },
+  };
+  hull.userData.interaction = { label: 'Rowboat', kind: 'boat', ref: api };
+  return api;
 }
 
 export function createFloatingLanterns(count = 14, seed = 1234) {
   const rand = mulberry32(seed);
   const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color: '#f6e3c1',
-    emissive: new THREE.Color('#ff8c42'),
-    emissiveIntensity: 0.1,
-    roughness: 0.7,
-  });
   const items = [];
   for (let i = 0; i < count; i++) {
     const angle = rand() * Math.PI * 2;
     const dist = 36 + rand() * 55;
+    const mat = new THREE.MeshStandardMaterial({
+      color: '#f6e3c1',
+      emissive: new THREE.Color('#ff8c42'),
+      emissiveIntensity: 0.1,
+      roughness: 0.7,
+    });
     const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.34, 10), mat);
     lantern.position.set(Math.cos(angle) * dist, WATER_LEVEL + 0.17, Math.sin(angle) * dist);
     group.add(lantern);
@@ -196,12 +220,24 @@ export function createFloatingLanterns(count = 14, seed = 1234) {
     sprite.position.copy(lantern.position);
     sprite.position.y += 0.1;
     group.add(sprite);
-    items.push({ lantern, sprite, phase: rand() * Math.PI * 2, speed: 0.02 + rand() * 0.03, radius: dist, angle });
+    const item = {
+      lantern,
+      sprite,
+      mat,
+      on: true,
+      phase: rand() * Math.PI * 2,
+      speed: 0.02 + rand() * 0.03,
+      radius: dist,
+      angle,
+      setOn(on) { item.on = on; },
+      isOn() { return item.on; },
+    };
+    lantern.userData.interaction = { label: 'Floating lantern', kind: 'lantern', ref: item };
+    items.push(item);
   }
   return {
     group,
     update(time, night, dt) {
-      mat.emissiveIntensity = 0.1 + night * 2.4;
       for (const it of items) {
         it.angle += it.speed * dt;
         it.lantern.position.x = Math.cos(it.angle) * it.radius;
@@ -209,12 +245,10 @@ export function createFloatingLanterns(count = 14, seed = 1234) {
         it.lantern.position.y = WATER_LEVEL + 0.17 + Math.sin(time * 0.8 + it.phase) * 0.05;
         it.sprite.position.copy(it.lantern.position);
         it.sprite.position.y += 0.1;
-        it.sprite.material.opacity = night * 0.75;
+        const eff = night * (it.on ? 1 : 0);
+        it.mat.emissiveIntensity = 0.1 + eff * 2.4;
+        it.sprite.material.opacity = eff * 0.75;
       }
     },
   };
-}
-
-function mergeAll(geos) {
-  return geos.length === 1 ? geos[0] : mergeGeometries(geos);
 }

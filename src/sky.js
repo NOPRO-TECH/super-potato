@@ -6,14 +6,14 @@ import { lerp, smoothstep } from './noise.js';
 
 const DAY_FOG = new THREE.Color('#c4d9e8');
 const NIGHT_FOG = new THREE.Color('#0a1220');
-const SUN_WARM = new THREE.Color('#ff8a3d');
-const SUN_DAY = new THREE.Color('#fff2dd');
+const SUN_WARM = new THREE.Color('#ff7a2a');
+const SUN_DAY = new THREE.Color('#fff0d8');
 const MOON_COLOR = new THREE.Color('#8fb4ff');
 const WATER_DAY = new THREE.Color('#0f4552');
 const WATER_NIGHT = new THREE.Color('#0a1c28');
 const HEMI_SKY_DAY = new THREE.Color('#cfe4ff');
 const HEMI_SKY_NIGHT = new THREE.Color('#16243f');
-const HEMI_GROUND_DAY = new THREE.Color('#4a5a3a');
+const HEMI_GROUND_DAY = new THREE.Color('#5a5a38');
 const HEMI_GROUND_NIGHT = new THREE.Color('#0a0f14');
 
 export function createSkyRig(scene, renderer, { shadowSize = 2048, starCount = 1400 } = {}) {
@@ -44,6 +44,9 @@ export function createSkyRig(scene, renderer, { shadowSize = 2048, starCount = 1
 
   const hemi = new THREE.HemisphereLight(HEMI_SKY_DAY, HEMI_GROUND_DAY, 0.5);
   scene.add(hemi);
+
+  const warmAmbient = new THREE.AmbientLight('#ff9a4d', 0);
+  scene.add(warmAmbient);
 
   scene.add(createStars(starCount, nightUniform, timeUniform));
 
@@ -86,7 +89,7 @@ export function createSkyRig(scene, renderer, { shadowSize = 2048, starCount = 1
     const sunHeight = sunDir.y;
     const sunI = smoothstep(-0.02, 0.14, sunHeight);
     sun.intensity = 3.1 * sunI;
-    sun.color.copy(SUN_WARM).lerp(SUN_DAY, smoothstep(0.02, 0.45, sunHeight));
+    sun.color.copy(SUN_WARM).lerp(SUN_DAY, smoothstep(0.04, 0.55, sunHeight));
     sun.position.copy(sunDir).multiplyScalar(120);
     sun.target.position.set(0, 0, 0);
 
@@ -100,6 +103,7 @@ export function createSkyRig(scene, renderer, { shadowSize = 2048, starCount = 1
     hemi.intensity = lerp(0.24, 0.65, t);
     hemi.color.copy(HEMI_SKY_NIGHT).lerp(HEMI_SKY_DAY, t);
     hemi.groundColor.copy(HEMI_GROUND_NIGHT).lerp(HEMI_GROUND_DAY, t);
+    warmAmbient.intensity = night * 0.09;
 
     scene.fog.color.copy(NIGHT_FOG).lerp(DAY_FOG, t);
     renderer.toneMappingExposure = lerp(1.18, 0.72, t);
